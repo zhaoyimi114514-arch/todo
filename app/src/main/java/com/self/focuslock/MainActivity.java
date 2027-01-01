@@ -204,3 +204,40 @@ public class MainActivity extends Activity {
                     .build();
             startForeground(1001, n);
             return START_STICKY;
+}
+
+        @Override
+        public void onDestroy() {
+            if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+            super.onDestroy();
+        }
+
+        @Override
+        public IBinder onBind(Intent intent) {
+            return null;
+        }
+    }
+
+    public static class LockAccessibilityService extends AccessibilityService {
+        @Override
+        public void onAccessibilityEvent(AccessibilityEvent event) {
+            if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+            if (!MainActivity.isLocked()) return;
+
+            CharSequence pkg = event.getPackageName();
+            if (pkg == null) return;
+            String name = pkg.toString();
+
+            if (name.equals(getPackageName())) return;
+            if (name.equals("com.android.systemui")) return;
+
+            Intent lock = new Intent(this, LockActivity.class);
+            lock.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(lock);
+        }
+
+        @Override
+        public void onInterrupt() {
+        }
+    }
+}
