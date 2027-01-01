@@ -75,10 +75,6 @@ jobs:
                   targetCompatibility JavaVersion.VERSION_17
               }
           }
-          dependencies {
-              implementation 'androidx.appcompat:appcompat:1.6.1'
-              implementation 'androidx.core:core:1.12.0'
-          }
           EOF
 
           cat > app/src/main/res/xml/accessibility_service_config.xml <<'EOF'
