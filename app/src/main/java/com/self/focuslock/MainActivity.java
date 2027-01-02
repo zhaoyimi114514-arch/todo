@@ -58,7 +58,6 @@ public class MainActivity extends Activity {
         title.setGravity(Gravity.CENTER);
         root.addView(title);
 
-        // 立即锁机
         LinearLayout lockCard = UiHelper.makeGlassCard(this);
         lockCard.addView(UiHelper.makeCardTitle(this, "立即锁机"));
 
@@ -79,7 +78,6 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 56)));
         root.addView(lockCard);
 
-        // 白名单
         LinearLayout whiteCard = UiHelper.makeGlassCard(this);
         whiteCard.addView(UiHelper.makeCardTitle(this, "白名单 App"));
 
@@ -95,7 +93,6 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
         root.addView(whiteCard);
 
-        // 定时
         LinearLayout scheduleCard = UiHelper.makeGlassCard(this);
         scheduleCard.addView(UiHelper.makeCardTitle(this, "定时锁机"));
 
@@ -180,7 +177,6 @@ public class MainActivity extends Activity {
         refreshScheduleList();
         root.addView(scheduleCard);
 
-        // 权限
         LinearLayout permCard = UiHelper.makeGlassCard(this);
         permCard.addView(UiHelper.makeCardTitle(this, "权限设置"));
 
@@ -236,8 +232,7 @@ public class MainActivity extends Activity {
 
         scheduleDailyBtn.setOnClickListener(v -> {
             if (!ensureOverlayForSchedule()) return;
-            int daysMask = 127;
-            addSchedule(hourInput, minInput, minsInput, daysMask);
+            addSchedule(hourInput, minInput, minsInput, 127);
         });
 
         clearBtn.setOnClickListener(v -> {
