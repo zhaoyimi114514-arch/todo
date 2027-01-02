@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("专注模式");
+        subtitle.setText("纯本地  zym制");
         subtitle.setTextColor(UiHelper.COLOR_TEXT_SUB);
         subtitle.setTextSize(13);
         subtitle.setGravity(Gravity.CENTER);
