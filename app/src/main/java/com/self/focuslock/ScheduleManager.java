@@ -15,21 +15,29 @@ import java.util.List;
 
 public class ScheduleManager {
 
+    public static final int DAY_MON = 1;
+    public static final int DAY_TUE = 2;
+    public static final int DAY_WED = 4;
+    public static final int DAY_THU = 8;
+    public static final int DAY_FRI = 16;
+    public static final int DAY_SAT = 32;
+    public static final int DAY_SUN = 64;
+
     public static class ScheduleItem {
         public int hour;
         public int minute;
         public int lockMinutes;
-        public boolean repeatDaily;
+        public int days; // 0=单次, 1..127=星期掩码
 
-        public ScheduleItem(int hour, int minute, int lockMinutes, boolean repeatDaily) {
+        public ScheduleItem(int hour, int minute, int lockMinutes, int days) {
             this.hour = hour;
             this.minute = minute;
             this.lockMinutes = lockMinutes;
-            this.repeatDaily = repeatDaily;
+            this.days = days;
         }
 
         public String toStorage() {
-            return hour + ":" + minute + ":" + lockMinutes + ":" + (repeatDaily ? 1 : 0);
+            return hour + ":" + minute + ":" + lockMinutes + ":" + days;
         }
 
         public static ScheduleItem fromStorage(String s) {
@@ -40,11 +48,25 @@ public class ScheduleManager {
                         Integer.parseInt(parts[0]),
                         Integer.parseInt(parts[1]),
                         Integer.parseInt(parts[2]),
-                        "1".equals(parts[3])
+                        Integer.parseInt(parts[3])
                 );
             } catch (Exception e) {
                 return null;
             }
+        }
+
+        public String daysText() {
+            if (days == 0) return "单次";
+            if (days == 127) return "每天";
+            StringBuilder sb = new StringBuilder();
+            if ((days & DAY_MON) != 0) sb.append("一");
+            if ((days & DAY_TUE) != 0) sb.append("二");
+            if ((days & DAY_WED) != 0) sb.append("三");
+            if ((days & DAY_THU) != 0) sb.append("四");
+            if ((days & DAY_FRI) != 0) sb.append("五");
+            if ((days & DAY_SAT) != 0) sb.append("六");
+            if ((days & DAY_SUN) != 0) sb.append("日");
+            return sb.toString();
         }
     }
 
@@ -71,9 +93,9 @@ public class ScheduleManager {
                 .apply();
     }
 
-    public static void add(Context context, int hour, int minute, int lockMinutes, boolean repeatDaily) {
+    public static void add(Context context, int hour, int minute, int lockMinutes, int days) {
         List<ScheduleItem> list = getList(context);
-        list.add(new ScheduleItem(hour, minute, lockMinutes, repeatDaily));
+        list.add(new ScheduleItem(hour, minute, lockMinutes, days));
         saveList(context, list);
         rescheduleAll(context, list);
     }
@@ -96,27 +118,20 @@ public class ScheduleManager {
         for (int i = 0; i < list.size(); i++) {
             ScheduleItem item = list.get(i);
             scheduleAlarm(context, item.hour, item.minute, item.lockMinutes,
-                    item.repeatDaily, i + 1000);
+                    item.days, i + 1000);
         }
     }
 
     public static void scheduleAlarm(Context context, int hour, int minute,
-                                     int lockMinutes, boolean repeatDaily, int requestCode) {
-        Calendar cal = Calendar.getInstance();
-        cal.set(Calendar.HOUR_OF_DAY, hour);
-        cal.set(Calendar.MINUTE, minute);
-        cal.set(Calendar.SECOND, 0);
-        cal.set(Calendar.MILLISECOND, 0);
-        if (cal.getTimeInMillis() <= System.currentTimeMillis()) {
-            cal.add(Calendar.DAY_OF_MONTH, 1);
-        }
+                                     int lockMinutes, int days, int requestCode) {
+        long triggerAt = computeNextTrigger(hour, minute, days);
 
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         Intent intent = new Intent(context, AlarmReceiver.class);
         intent.putExtra("mins", lockMinutes);
         intent.putExtra("hour", hour);
         intent.putExtra("minute", minute);
-        intent.putExtra("repeat", repeatDaily);
+        intent.putExtra("days", days);
         intent.putExtra("requestCode", requestCode);
 
         PendingIntent pi = PendingIntent.getBroadcast(
@@ -125,13 +140,54 @@ public class ScheduleManager {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (am.canScheduleExactAlarms()) {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.getTimeInMillis(), pi);
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
             } else {
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.getTimeInMillis(), pi);
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
             }
         } else {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.getTimeInMillis(), pi);
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
         }
+    }
+
+    public static long computeNextTrigger(int hour, int minute, int days) {
+        Calendar cal = Calendar.getInstance();
+        cal.set(Calendar.HOUR_OF_DAY, hour);
+        cal.set(Calendar.MINUTE, minute);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+
+        long now = System.currentTimeMillis();
+
+        if (days <= 0) {
+            if (cal.getTimeInMillis() <= now) {
+                cal.add(Calendar.DAY_OF_MONTH, 1);
+            }
+            return cal.getTimeInMillis();
+        }
+
+        for (int offset = 0; offset < 8; offset++) {
+            Calendar test = (Calendar) cal.clone();
+            test.add(Calendar.DAY_OF_MONTH, offset);
+            int dow = test.get(Calendar.DAY_OF_WEEK);
+            int bit = dayOfWeekToBit(dow);
+            if ((days & bit) != 0 && test.getTimeInMillis() > now) {
+                return test.getTimeInMillis();
+            }
+        }
+        return cal.getTimeInMillis() + 24 * 60 * 60 * 1000L;
+    }
+
+    private static int dayOfWeekToBit(int dow) {
+        switch (dow) {
+            case Calendar.MONDAY: return DAY_MON;
+            case Calendar.TUESDAY: return DAY_TUE;
+            case Calendar.WEDNESDAY: return DAY_WED;
+            case Calendar.THURSDAY: return DAY_THU;
+            case Calendar.FRIDAY: return DAY_FRI;
+            case Calendar.SATURDAY: return DAY_SAT;
+            case Calendar.SUNDAY: return DAY_SUN;
+        }
+        return 0;
     }
 
     private static void cancelAllAlarms(Context context) {
