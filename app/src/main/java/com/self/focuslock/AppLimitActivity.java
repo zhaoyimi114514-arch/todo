@@ -1,124 +1,167 @@
 package com.self.focuslock;
 
-import android.accessibilityservice.AccessibilityService;
-import android.content.Context;
-import android.os.Handler;
-import android.os.Looper;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.List;
 
-public class AppLimitEngine {
+public class AppLimitActivity extends Activity {
 
-    private static AccessibilityService service;
-    private static Context appContext;
-    private static Handler handler = new Handler(Looper.getMainLooper());
+    private LinearLayout listContainer;
 
-    private static String currentPkg = null;
-    private static boolean dialogShowing = false;
-    private static String lastPromptPkg = null;
-    private static long lastPromptTime = 0;
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
 
-    private static Map<String, Long> activeEndTimes = new HashMap<>();
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackground(UiHelper.makeLiquidBackground());
 
-    private static Runnable timer = new Runnable() {
-        @Override
-        public void run() {
-            checkTimeout();
-            handler.postDelayed(this, 500);
-        }
-    };
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(UiHelper.dp(this, 32), UiHelper.dp(this, 48),
+                UiHelper.dp(this, 32), UiHelper.dp(this, 48));
 
-    public static void init(AccessibilityService svc) {
-        service = svc;
-        appContext = svc.getApplicationContext();
-        handler.removeCallbacks(timer);
-        handler.post(timer);
-    }
+        TextView title = new TextView(this);
+        title.setText("单应用限时");
+        title.setTextColor(UiHelper.COLOR_TEXT_MAIN);
+        title.setTextSize(26);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        root.addView(title);
 
-    public static AccessibilityService getService() {
-        return service;
-    }
+        Button addBtn = UiHelper.makeGlassButton(this, "添加受限 App", true);
+        root.addView(addBtn, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
 
-    public static void onForegroundChanged(AccessibilityService svc, String pkg) {
-        init(svc);
-        if (pkg == null) return;
+        listContainer = new LinearLayout(this);
+        listContainer.setOrientation(LinearLayout.VERTICAL);
+        root.addView(listContainer);
 
-        if (LockManager.isLocked()) return;
-        if (pkg.equals(svc.getPackageName())) return;
-        if (pkg.equals("com.android.systemui")) return;
-        if (WhitelistManager.isAllowedDuringLock(svc, pkg)) return;
+        scroll.addView(root);
+        setContentView(scroll);
 
-        AppLimitManager.LimitItem item = AppLimitManager.find(svc, pkg);
-        if (item == null) return;
-
-        if (pkg.equals(currentPkg) && activeEndTimes.containsKey(pkg)
-                && activeEndTimes.get(pkg) > System.currentTimeMillis()) {
-            return;
-        }
-
-        // 同一包名 2 秒内不重复弹窗
-        if (pkg.equals(lastPromptPkg) && System.currentTimeMillis() - lastPromptTime < 2000) {
-            return;
-        }
-
-        int remaining = AppLimitManager.getRemaining(svc, pkg);
-        if (remaining <= 0) {
-            currentPkg = pkg;
-            AppLimitOverlay.showBlocked(svc, getAppName(svc, pkg), "今日次数已用完");
-            goHome();
-            return;
-        }
-
-        if (dialogShowing) return;
-        dialogShowing = true;
-        lastPromptPkg = pkg;
-        lastPromptTime = System.currentTimeMillis();
-
-        final String targetPkg = pkg;
-        AppLimitOverlay.showAskDialog(svc, getAppName(svc, pkg), remaining,
-                new AppLimitOverlay.OnMinutesConfirmed() {
-                    @Override
-                    public void onConfirmed(int minutes) {
-                        dialogShowing = false;
-                        AppLimitManager.incrementUsed(svc, targetPkg);
-                        currentPkg = targetPkg;
-                        activeEndTimes.put(targetPkg,
-                                System.currentTimeMillis() + minutes * 60_000L);
-                    }
-
-                    @Override
-                    public void onCancelled() {
-                        dialogShowing = false;
-                        goHome();
-                    }
-                });
-    }
-
-    private static void checkTimeout() {
-        if (appContext == null) return;
-        if (currentPkg == null) return;
-        Long end = activeEndTimes.get(currentPkg);
-        if (end != null && System.currentTimeMillis() >= end) {
-            String pkg = currentPkg;
-            activeEndTimes.remove(pkg);
-            AppLimitOverlay.showBlocked(appContext, getAppName(appContext, pkg), "本次时间已到");
-            goHome();
-        }
-    }
-
-    private static void goHome() {
-        try {
-            if (service != null) {
-                service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME);
+        addBtn.setOnClickListener(v -> AppLimitPicker.show(this, selected -> {
+            List<AppLimitManager.LimitItem> current = AppLimitManager.getList(this);
+            for (AppLimitManager.LimitItem it : current) {
+                if (!selected.contains(it.pkg)) {
+                    AppLimitManager.remove(this, it.pkg);
+                }
             }
-        } catch (Exception ignored) {}
+            for (String pkg : selected) {
+                if (AppLimitManager.find(this, pkg) == null) {
+                    AppLimitManager.setConfig(this, pkg, 5);
+                }
+            }
+            refreshList();
+            Toast.makeText(this, "已更新受限 App", Toast.LENGTH_SHORT).show();
+        }));
+
+        refreshList();
     }
 
-    private static String getAppName(Context context, String pkg) {
+    private void refreshList() {
+        listContainer.removeAllViews();
+        List<AppLimitManager.LimitItem> list = AppLimitManager.getList(this);
+        if (list.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText("暂无受限应用");
+            empty.setTextColor(UiHelper.COLOR_TEXT_SUB);
+            empty.setTextSize(14);
+            empty.setPadding(0, UiHelper.dp(this, 20), 0, UiHelper.dp(this, 20));
+            listContainer.addView(empty);
+            return;
+        }
+
+        for (AppLimitManager.LimitItem item : list) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setPadding(UiHelper.dp(this, 16), UiHelper.dp(this, 14),
+                    UiHelper.dp(this, 16), UiHelper.dp(this, 14));
+
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(0x18FFFFFF);
+            bg.setCornerRadius(UiHelper.dp(this, 16));
+            bg.setStroke(UiHelper.dp(this, 1), 0x33FFFFFF);
+            row.setBackground(bg);
+
+            TextView name = new TextView(this);
+            name.setText(getAppName(item.pkg));
+            name.setTextColor(UiHelper.COLOR_TEXT_MAIN);
+            name.setTextSize(16);
+            name.setTypeface(Typeface.DEFAULT_BOLD);
+            row.addView(name);
+
+            TextView info = new TextView(this);
+            info.setText("每天上限：" + item.dailyLimit + " 次 · 今日已用：" + item.usedCount + " 次");
+            info.setTextColor(UiHelper.COLOR_TEXT_SUB);
+            info.setTextSize(13);
+            info.setPadding(0, UiHelper.dp(this, 4), 0, UiHelper.dp(this, 10));
+            row.addView(info);
+
+            LinearLayout btnRow = new LinearLayout(this);
+            btnRow.setOrientation(LinearLayout.HORIZONTAL);
+
+            Button edit = UiHelper.makeGlassButton(this, "改次数", false);
+            Button del = UiHelper.makeGlassButton(this, "移除", false);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, UiHelper.dp(this, 42), 1);
+            blp.setMargins(UiHelper.dp(this, 4), 0, UiHelper.dp(this, 4), 0);
+            btnRow.addView(edit, blp);
+            btnRow.addView(del, blp);
+            row.addView(btnRow);
+
+            edit.setOnClickListener(v -> showEditLimit(item));
+            del.setOnClickListener(v -> {
+                AppLimitManager.remove(this, item.pkg);
+                refreshList();
+            });
+
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            rlp.setMargins(0, UiHelper.dp(this, 10), 0, UiHelper.dp(this, 10));
+            listContainer.addView(row, rlp);
+        }
+    }
+
+    private void showEditLimit(AppLimitManager.LimitItem item) {
+        EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setText(String.valueOf(item.dailyLimit));
+        input.setGravity(Gravity.CENTER);
+
+        new AlertDialog.Builder(this)
+                .setTitle("设置每天最多打开次数")
+                .setView(input)
+                .setPositiveButton("保存", (d, w) -> {
+                    int limit = 1;
+                    try {
+                        limit = Integer.parseInt(input.getText().toString());
+                    } catch (Exception ignored) {}
+                    if (limit < 1) limit = 1;
+                    AppLimitManager.setConfig(this, item.pkg, limit);
+                    refreshList();
+                    Toast.makeText(this, "已保存", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private String getAppName(String pkg) {
         try {
-            return context.getPackageManager().getApplicationLabel(
-                    context.getPackageManager().getApplicationInfo(pkg, 0)).toString();
+            return getPackageManager().getApplicationLabel(
+                    getPackageManager().getApplicationInfo(pkg, 0)).toString();
         } catch (Exception e) {
             return pkg;
         }
