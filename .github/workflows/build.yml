@@ -61,10 +61,21 @@ jobs:
                   applicationId "com.self.focuslock"
                   minSdk 26
                   targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
+                  versionCode 2
+                  versionName "1.1"
+              }
+              signingConfigs {
+                  debug {
+                      storeFile file("../debug.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
               }
               buildTypes {
+                  debug {
+                      signingConfig signingConfigs.debug
+                  }
                   release {
                       minifyEnabled false
                       signingConfig signingConfigs.debug
@@ -94,6 +105,20 @@ jobs:
               <string name="accessibility_desc">用于专注期间拦截切换到其他应用。</string>
           </resources>
           EOF
+
+      - name: Create fixed debug keystore
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
       - name: Build Debug APK
         run: gradle wrapper && ./gradlew assembleDebug
