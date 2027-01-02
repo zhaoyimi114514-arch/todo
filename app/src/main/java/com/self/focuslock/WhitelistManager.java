@@ -6,14 +6,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -215,13 +213,7 @@ public class WhitelistManager {
                     name.setTextColor(UiHelper.COLOR_TEXT_MAIN);
                     name.setTextSize(15);
 
-                    TextView pkg = new TextView(activity);
-                    pkg.setText(item.pkg);
-                    pkg.setTextColor(UiHelper.COLOR_TEXT_SUB);
-                    pkg.setTextSize(11);
-
                     textBox.addView(name);
-                    textBox.addView(pkg);
                     row.addView(textBox, new LinearLayout.LayoutParams(
                             0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
 
