@@ -7,10 +7,14 @@ import android.widget.Toast;
 
 public class LockManager {
 
+    public static final int MAX_MINUTES = 1440; // 24小时上限
+
     private static long endTime = 0;
     private static boolean locked = false;
 
     public static void startLock(Context context, int mins) {
+        if (mins <= 0) mins = 1;
+        if (mins > MAX_MINUTES) mins = MAX_MINUTES;
         endTime = System.currentTimeMillis() + mins * 60_000L;
         locked = true;
 
