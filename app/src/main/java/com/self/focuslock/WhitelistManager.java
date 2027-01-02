@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
@@ -91,13 +92,34 @@ public class WhitelistManager {
 
     public static void showPicker(Activity activity, Runnable onSaved) {
         PackageManager pm = activity.getPackageManager();
-        List<ApplicationInfo> apps = pm.getInstalledApplications(PackageManager.GET_META_DATA);
         String selfPkg = activity.getPackageName();
 
+        // 先通过 LAUNCHER Intent 拿到桌面上真正能启动的包名
+        Set<String> launcherPkgs = new HashSet<>();
+        try {
+            Intent mainIntent = new Intent(Intent.ACTION_MAIN, null);
+            mainIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+            List<ResolveInfo> ris = pm.queryIntentActivities(mainIntent, 0);
+            for (ResolveInfo ri : ris) {
+                if (ri.activityInfo != null && ri.activityInfo.packageName != null) {
+                    launcherPkgs.add(ri.activityInfo.packageName);
+                }
+            }
+        } catch (Exception ignored) {}
+
+        List<ApplicationInfo> apps = pm.getInstalledApplications(PackageManager.GET_META_DATA);
         List<AppItem> all = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+
         for (ApplicationInfo ai : apps) {
             if (ai.packageName.equals(selfPkg)) continue;
-            if (pm.getLaunchIntentForPackage(ai.packageName) == null) continue;
+            if (seen.contains(ai.packageName)) continue;
+
+            boolean isLauncher = launcherPkgs.contains(ai.packageName);
+            boolean isThirdParty = (ai.flags & ApplicationInfo.FLAG_SYSTEM) == 0;
+
+            // 保留：桌面能启动的 App，或第三方应用
+            if (!isLauncher && !isThirdParty) continue;
 
             String label;
             try {
@@ -107,6 +129,7 @@ public class WhitelistManager {
             }
             if (label == null || label.trim().isEmpty()) label = ai.packageName;
 
+            seen.add(ai.packageName);
             all.add(new AppItem(label, ai.packageName));
         }
 
