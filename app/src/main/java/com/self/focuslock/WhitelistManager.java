@@ -77,40 +77,56 @@ public class WhitelistManager {
 
     public static void showPicker(Activity activity, Runnable onSaved) {
         PackageManager pm = activity.getPackageManager();
-        Intent mainIntent = new Intent(Intent.ACTION_MAIN, null);
-        mainIntent.addCategory(Intent.CATEGORY_LAUNCHER);
         List<ApplicationInfo> apps = pm.getInstalledApplications(PackageManager.GET_META_DATA);
-        List<String> launchable = new ArrayList<>();
+        List<ApplicationInfo> visible = new ArrayList<>();
+        String selfPkg = activity.getPackageName();
+
         for (ApplicationInfo ai : apps) {
-            if (pm.getLaunchIntentForPackage(ai.packageName) != null) {
-                launchable.add(ai.packageName);
-            }
+            if (ai.packageName.equals(selfPkg)) continue;
+            visible.add(ai);
         }
-        Collections.sort(launchable, Comparator.comparing(String::toLowerCase));
+
+        final List<String> labels = new ArrayList<>();
+        final List<String> pkgs = new ArrayList<>();
+
+        for (ApplicationInfo ai : visible) {
+            String label;
+            try {
+                label = pm.getApplicationLabel(ai).toString();
+            } catch (Exception e) {
+                label = ai.packageName;
+            }
+            if (label == null || label.trim().isEmpty()) label = ai.packageName;
+            labels.add(label);
+            pkgs.add(ai.packageName);
+        }
+
+        List<Integer> order = new ArrayList<>();
+        for (int i = 0; i < visible.size(); i++) order.add(i);
+        Collections.sort(order, Comparator.comparing(i -> labels.get(i).toLowerCase()));
+
+        List<String> sortedPkgs = new ArrayList<>();
+        CharSequence[] items = new CharSequence[visible.size()];
+        for (int i = 0; i < order.size(); i++) {
+            int idx = order.get(i);
+            String pkg = pkgs.get(idx);
+            sortedPkgs.add(pkg);
+            items[i] = labels.get(idx) + "\n" + pkg;
+        }
 
         List<String> saved = getList(activity);
-        boolean[] checked = new boolean[launchable.size()];
-        for (int i = 0; i < launchable.size(); i++) {
-            checked[i] = saved.contains(launchable.get(i));
-        }
-
-        CharSequence[] labels = new CharSequence[launchable.size()];
-        for (int i = 0; i < launchable.size(); i++) {
-            String pkg = launchable.get(i);
-            try {
-                labels[i] = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)) + "\n" + pkg;
-            } catch (Exception e) {
-                labels[i] = pkg;
-            }
+        boolean[] checked = new boolean[sortedPkgs.size()];
+        for (int i = 0; i < sortedPkgs.size(); i++) {
+            checked[i] = saved.contains(sortedPkgs.get(i));
         }
 
         AlertDialog.Builder builder = new AlertDialog.Builder(activity);
         builder.setTitle("选择白名单App");
-        builder.setMultiChoiceItems(labels, checked, (dialog, which, isChecked) -> checked[which] = isChecked);
+        builder.setMultiChoiceItems(items, checked, (dialog, which, isChecked) -> checked[which] = isChecked);
         builder.setPositiveButton("保存", (dialog, which) -> {
             List<String> selected = new ArrayList<>();
-            for (int i = 0; i < launchable.size(); i++) {
-                if (checked[i]) selected.add(launchable.get(i));
+            for (int i = 0; i < sortedPkgs.size(); i++) {
+                if (checked[i]) selected.add(sortedPkgs.get(i));
             }
             save(activity, selected);
             if (onSaved != null) onSaved.run();
