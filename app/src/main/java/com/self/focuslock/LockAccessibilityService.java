@@ -7,11 +7,15 @@ public class LockAccessibilityService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
-        if (!LockManager.isLocked()) return;
 
         CharSequence pkg = event.getPackageName();
         if (pkg == null) return;
         String name = pkg.toString();
+
+        // 先交给单应用限时模块判断
+        AppLimitEngine.onForegroundChanged(this, name);
+
+        if (!LockManager.isLocked()) return;
 
         if (name.equals(getPackageName())) return;
 
