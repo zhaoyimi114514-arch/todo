@@ -51,7 +51,6 @@ public class MainActivity extends Activity {
         root.setPadding(UiHelper.dp(this, 48), UiHelper.dp(this, 64),
                 UiHelper.dp(this, 48), UiHelper.dp(this, 64));
 
-        // 大标题
         TextView title = new TextView(this);
         title.setText("专注锁机");
         title.setTextColor(UiHelper.COLOR_TEXT_MAIN);
@@ -59,7 +58,6 @@ public class MainActivity extends Activity {
         title.setGravity(Gravity.CENTER);
         root.addView(title);
 
-        // 小字副标题
         TextView subtitle = new TextView(this);
         subtitle.setText("zym制");
         subtitle.setTextColor(UiHelper.COLOR_TEXT_SUB);
@@ -157,7 +155,6 @@ public class MainActivity extends Activity {
         daysLabel.setPadding(0, UiHelper.dp(this, 12), 0, UiHelper.dp(this, 6));
         scheduleCard.addView(daysLabel);
 
-        // 星期两行居中
         LinearLayout dayContainer = new LinearLayout(this);
         dayContainer.setOrientation(LinearLayout.VERTICAL);
         dayContainer.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -186,11 +183,8 @@ public class MainActivity extends Activity {
                     LinearLayout.LayoutParams.WRAP_CONTENT);
             clp.setMargins(UiHelper.dp(this, 6), 0, UiHelper.dp(this, 6), 0);
 
-            if (i < 4) {
-                row1.addView(cb, clp);
-            } else {
-                row2.addView(cb, clp);
-            }
+            if (i < 4) row1.addView(cb, clp);
+            else row2.addView(cb, clp);
         }
 
         dayContainer.addView(row1);
@@ -223,7 +217,7 @@ public class MainActivity extends Activity {
         refreshScheduleList();
         root.addView(scheduleCard);
 
-        // ================= 权限 =================
+        // ================= 权限设置 =================
         LinearLayout permCard = UiHelper.makeGlassCard(this);
         permCard.addView(UiHelper.makeCardTitle(this, "权限设置"));
 
@@ -249,19 +243,45 @@ public class MainActivity extends Activity {
         Button batteryBtn = UiHelper.makeGlassButton(this, "申请忽略电池优化", false);
         permCard.addView(batteryBtn, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
+
+        Button autoStartBtn = UiHelper.makeGlassButton(this, "去开自启动/后台白名单", false);
+        permCard.addView(autoStartBtn, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
+
+        Button appDetailsBtn = UiHelper.makeGlassButton(this, "打开应用详情设置", false);
+        permCard.addView(appDetailsBtn, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
+
+        Button bootTipBtn = UiHelper.makeGlassButton(this, "说明：杀后台保活要开哪些", false);
+        permCard.addView(bootTipBtn, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
+
         root.addView(permCard);
 
         scrollRoot.addView(root);
         setContentView(scrollRoot);
 
         chooseWhiteBtn.setOnClickListener(v -> WhitelistManager.showPicker(this, this::updateWhiteSummary));
-
         appLimitBtn.setOnClickListener(v -> startActivity(new Intent(this, AppLimitActivity.class)));
 
         overlayBtn.setOnClickListener(v -> PermissionHelper.requestOverlay(this));
         accBtn.setOnClickListener(v -> PermissionHelper.openAccessibility(this));
         exactBtn.setOnClickListener(v -> PermissionHelper.requestExactAlarm(this));
         batteryBtn.setOnClickListener(v -> PermissionHelper.requestIgnoreBattery(this));
+        autoStartBtn.setOnClickListener(v -> PermissionHelper.openAutoStart(this));
+        appDetailsBtn.setOnClickListener(v -> PermissionHelper.openAppDetails(this));
+
+        bootTipBtn.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle("杀后台保活说明")
+                .setMessage("要让杀后台后仍有效果，请在系统里手动开启：\n\n"
+                        + "1. 允许自启动 / 允许后台活动\n"
+                        + "2. 电池优化设为无限制\n"
+                        + "3. 最近任务里给本应用加锁\n"
+                        + "4. 允许后台弹出界面 / 锁屏显示\n"
+                        + "5. 无障碍服务保持开启\n\n"
+                        + "不同品牌入口名字不同，可点“去开自启动/后台白名单”或“打开应用详情设置”去找。")
+                .setPositiveButton("知道了", null)
+                .show());
 
         startBtn.setOnClickListener(v -> {
             int mins = parseMins(minsInput, true);
@@ -449,7 +469,8 @@ public class MainActivity extends Activity {
         sb.append("悬浮窗：").append(PermissionHelper.hasOverlay(this) ? "已开" : "未开").append("\n");
         sb.append("无障碍：").append(isAccessibilityEnabled() ? "已开" : "未开").append("\n");
         sb.append("精确闹钟：").append(PermissionHelper.canScheduleExact(this) ? "已开" : "未开").append("\n");
-        sb.append("电池优化白名单：").append(PermissionHelper.isIgnoringBattery(this) ? "已开" : "未开");
+        sb.append("电池优化白名单：").append(PermissionHelper.isIgnoringBattery(this) ? "已开" : "未开").append("\n");
+        sb.append("自启动/后台：需按厂商手动确认");
         permStatus.setText(sb.toString());
     }
 
