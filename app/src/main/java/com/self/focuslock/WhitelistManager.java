@@ -97,6 +97,8 @@ public class WhitelistManager {
         List<AppItem> all = new ArrayList<>();
         for (ApplicationInfo ai : apps) {
             if (ai.packageName.equals(selfPkg)) continue;
+            if (pm.getLaunchIntentForPackage(ai.packageName) == null) continue;
+
             String label;
             try {
                 label = pm.getApplicationLabel(ai).toString();
@@ -104,13 +106,13 @@ public class WhitelistManager {
                 label = ai.packageName;
             }
             if (label == null || label.trim().isEmpty()) label = ai.packageName;
+
             all.add(new AppItem(label, ai.packageName));
         }
 
         Collections.sort(all, Comparator.comparing(a -> a.label.toLowerCase()));
 
         Set<String> selected = new HashSet<>(getList(activity));
-
         final List<AppItem> filtered = new ArrayList<>(all);
 
         int dp = UiHelper.dp(activity, 1);
