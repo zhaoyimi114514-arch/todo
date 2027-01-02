@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("纯本地 · 液态玻璃锁机");
+        subtitle.setText("纯本地  zym制");
         subtitle.setTextColor(UiHelper.COLOR_TEXT_SUB);
         subtitle.setTextSize(13);
         subtitle.setGravity(Gravity.CENTER);
