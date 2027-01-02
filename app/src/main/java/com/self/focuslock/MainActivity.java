@@ -1,0 +1,292 @@
+package com.self.focuslock;
+
+import android.Manifest;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.accessibility.AccessibilityManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.List;
+
+public class MainActivity extends Activity {
+
+    private TextView whiteSummary;
+    private TextView permStatus;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 99);
+            }
+        }
+
+        ScrollView scrollRoot = new ScrollView(this);
+        scrollRoot.setFillViewport(true);
+        scrollRoot.setBackground(UiHelper.makeLiquidBackground());
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.setPadding(UiHelper.dp(this, 48), UiHelper.dp(this, 64), UiHelper.dp(this, 48), UiHelper.dp(this, 64));
+
+        TextView title = new TextView(this);
+        title.setText("专注锁机");
+        title.setTextColor(UiHelper.COLOR_TEXT_MAIN);
+        title.setTextSize(30);
+        title.setGravity(Gravity.CENTER);
+        root.addView(title);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("纯本地 · 液态玻璃锁机");
+        subtitle.setTextColor(UiHelper.COLOR_TEXT_SUB);
+        subtitle.setTextSize(13);
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setPadding(0, UiHelper.dp(this, 8), 0, UiHelper.dp(this, 28));
+        root.addView(subtitle);
+
+        LinearLayout lockCard = UiHelper.makeGlassCard(this);
+        lockCard.addView(UiHelper.makeCardTitle(this, "立即锁机"));
+
+        EditText minsInput = new EditText(this);
+        minsInput.setText("25");
+        minsInput.setTextColor(UiHelper.COLOR_TEXT_MAIN);
+        minsInput.setHintTextColor(0x66FFFFFF);
+        minsInput.setHint("锁机时长（分钟）");
+        minsInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        minsInput.setGravity(Gravity.CENTER);
+        minsInput.setTextSize(24);
+        minsInput.setBackground(UiHelper.makeInputBackground(this));
+        lockCard.addView(minsInput, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 64)));
+
+        Button startBtn = UiHelper.makeGlassButton(this, "开始锁机", true);
+        lockCard.addView(startBtn, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 56)));
+        root.addView(lockCard);
+
+        LinearLayout whiteCard = UiHelper.makeGlassCard(this);
+        whiteCard.addView(UiHelper.makeCardTitle(this, "白名单 App"));
+
+        whiteSummary = new TextView(this);
+        whiteSummary.setTextColor(UiHelper.COLOR_TEXT_SUB);
+        whiteSummary.setTextSize(14);
+        whiteSummary.setPadding(0, UiHelper.dp(this, 4), 0, UiHelper.dp(this, 16));
+        updateWhiteSummary();
+        whiteCard.addView(whiteSummary);
+
+        Button chooseWhiteBtn = UiHelper.makeGlassButton(this, "选择白名单App", false);
+        whiteCard.addView(chooseWhiteBtn, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
+        root.addView(whiteCard);
+
+        LinearLayout scheduleCard = UiHelper.makeGlassCard(this);
+        scheduleCard.addView(UiHelper.makeCardTitle(this, "定时锁机"));
+
+        LinearLayout timeRow = new LinearLayout(this);
+        timeRow.setOrientation(LinearLayout.HORIZONTAL);
+        timeRow.setGravity(Gravity.CENTER);
+
+        EditText hourInput = new EditText(this);
+        hourInput.setText("22");
+        hourInput.setTextColor(UiHelper.COLOR_TEXT_MAIN);
+        hourInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        hourInput.setGravity(Gravity.CENTER);
+        hourInput.setTextSize(22);
+        hourInput.setBackground(UiHelper.makeInputBackground(this));
+        timeRow.addView(hourInput, new LinearLayout.LayoutParams(UiHelper.dp(this, 92), UiHelper.dp(this, 56)));
+
+        TextView colon = new TextView(this);
+        colon.setText(" : ");
+        colon.setTextColor(UiHelper.COLOR_TEXT_MAIN);
+        colon.setTextSize(24);
+        timeRow.addView(colon);
+
+        EditText minInput = new EditText(this);
+        minInput.setText("00");
+        minInput.setTextColor(UiHelper.COLOR_TEXT_MAIN);
+        minInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        minInput.setGravity(Gravity.CENTER);
+        minInput.setTextSize(22);
+        minInput.setBackground(UiHelper.makeInputBackground(this));
+        timeRow.addView(minInput, new LinearLayout.LayoutParams(UiHelper.dp(this, 92), UiHelper.dp(this, 56)));
+
+        scheduleCard.addView(timeRow);
+
+        Button scheduleBtn = UiHelper.makeGlassButton(this, "添加定时锁机", false);
+        scheduleCard.addView(scheduleBtn, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
+
+        Button scheduleDailyBtn = UiHelper.makeGlassButton(this, "添加每天重复定时", false);
+        scheduleCard.addView(scheduleDailyBtn, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
+
+        Button clearBtn = UiHelper.makeGlassButton(this, "清空所有定时", false);
+        scheduleCard.addView(clearBtn, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
+        root.addView(scheduleCard);
+
+        LinearLayout permCard = UiHelper.makeGlassCard(this);
+        permCard.addView(UiHelper.makeCardTitle(this, "权限设置"));
+
+        permStatus = new TextView(this);
+        permStatus.setTextColor(UiHelper.COLOR_TEXT_SUB);
+        permStatus.setTextSize(13);
+        permStatus.setPadding(0, 0, 0, UiHelper.dp(this, 12));
+        refreshPermStatus();
+        permCard.addView(permStatus);
+
+        Button overlayBtn = UiHelper.makeGlassButton(this, "申请悬浮窗权限", false);
+        permCard.addView(overlayBtn, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
+
+        Button accBtn = UiHelper.makeGlassButton(this, "申请无障碍权限", false);
+        permCard.addView(accBtn, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
+
+        Button exactBtn = UiHelper.makeGlassButton(this, "申请精确闹钟权限", false);
+        permCard.addView(exactBtn, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
+
+        Button batteryBtn = UiHelper.makeGlassButton(this, "申请忽略电池优化", false);
+        permCard.addView(batteryBtn, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
+        root.addView(permCard);
+
+        scrollRoot.addView(root);
+        setContentView(scrollRoot);
+
+        chooseWhiteBtn.setOnClickListener(v -> WhitelistManager.showPicker(this, this::updateWhiteSummary));
+
+        overlayBtn.setOnClickListener(v -> PermissionHelper.requestOverlay(this));
+        accBtn.setOnClickListener(v -> PermissionHelper.openAccessibility(this));
+        exactBtn.setOnClickListener(v -> PermissionHelper.requestExactAlarm(this));
+        batteryBtn.setOnClickListener(v -> PermissionHelper.requestIgnoreBattery(this));
+
+        startBtn.setOnClickListener(v -> {
+            int mins = parseMins(minsInput);
+            if (!PermissionHelper.hasOverlay(this)) {
+                askPermission("需要悬浮窗权限才能锁机，是否去开启？", () -> PermissionHelper.requestOverlay(this));
+                return;
+            }
+            LockManager.startLock(this, mins);
+        });
+
+        scheduleBtn.setOnClickListener(v -> {
+            if (!ensureOverlayForSchedule()) return;
+            addSchedule(hourInput, minInput, minsInput, false);
+        });
+
+        scheduleDailyBtn.setOnClickListener(v -> {
+            if (!ensureOverlayForSchedule()) return;
+            addSchedule(hourInput, minInput, minsInput, true);
+        });
+
+        clearBtn.setOnClickListener(v -> {
+            ScheduleManager.clearAll(this);
+            Toast.makeText(this, "已清空所有定时", Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    private boolean ensureOverlayForSchedule() {
+        if (!PermissionHelper.hasOverlay(this)) {
+            askPermission("定时到点需要悬浮窗权限才能锁机，是否先去开启？", () -> PermissionHelper.requestOverlay(this));
+            return false;
+        }
+        return true;
+    }
+
+    private int parseMins(EditText minsInput) {
+        int mins;
+        try {
+            mins = Integer.parseInt(minsInput.getText().toString());
+        } catch (Exception e) {
+            mins = 25;
+        }
+        if (mins <= 0) mins = 25;
+        return mins;
+    }
+
+    private void addSchedule(EditText hourInput, EditText minInput, EditText minsInput, boolean repeatDaily) {
+        int hour, minute;
+        try {
+            hour = Integer.parseInt(hourInput.getText().toString());
+            minute = Integer.parseInt(minInput.getText().toString());
+        } catch (Exception e) {
+            hour = 22;
+            minute = 0;
+        }
+        if (hour < 0 || hour > 23) hour = 22;
+        if (minute < 0 || minute > 59) minute = 0;
+
+        int mins = parseMins(minsInput);
+        ScheduleManager.add(this, hour, minute, mins, repeatDaily);
+        Toast.makeText(this, String.format("已添加%s定时 %02d:%02d，锁 %d 分钟",
+                repeatDaily ? "每天" : "", hour, minute, mins), Toast.LENGTH_LONG).show();
+    }
+
+    private void askPermission(String msg, Runnable onPositive) {
+        new AlertDialog.Builder(this)
+                .setTitle("需要权限")
+                .setMessage(msg)
+                .setPositiveButton("去开启", (d, w) -> onPositive.run())
+                .setNegativeButton("暂不", null)
+                .show();
+    }
+
+    private boolean isAccessibilityEnabled() {
+        AccessibilityManager am = (AccessibilityManager) getSystemService(Context.ACCESSIBILITY_SERVICE);
+        if (am == null) return false;
+        List<AccessibilityServiceInfo> list = am.getEnabledAccessibilityServiceList(
+                AccessibilityServiceInfo.FEEDBACK_ALL_MASK);
+        for (AccessibilityServiceInfo info : list) {
+            if (info.getResolveInfo() != null
+                    && info.getResolveInfo().serviceInfo != null
+                    && getPackageName().equals(info.getResolveInfo().serviceInfo.packageName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void refreshPermStatus() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("悬浮窗：").append(PermissionHelper.hasOverlay(this) ? "已开" : "未开").append("\n");
+        sb.append("无障碍：").append(isAccessibilityEnabled() ? "已开" : "未开").append("\n");
+        sb.append("精确闹钟：").append(PermissionHelper.canScheduleExact(this) ? "已开" : "未开").append("\n");
+        sb.append("电池优化白名单：").append(PermissionHelper.isIgnoringBattery(this) ? "已开" : "未开");
+        permStatus.setText(sb.toString());
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshPermStatus();
+        updateWhiteSummary();
+    }
+
+    private void updateWhiteSummary() {
+        List<String> list = WhitelistManager.getList(this);
+        if (list.isEmpty()) {
+            whiteSummary.setText("未选择白名单");
+        } else {
+            whiteSummary.setText("已选 " + list.size() + " 个白名单 App");
+        }
+    }
+}
