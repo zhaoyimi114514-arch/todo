@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
         title.setGravity(Gravity.CENTER);
         root.addView(title);
 
+        // ================= 立即锁机 =================
         LinearLayout lockCard = UiHelper.makeGlassCard(this);
         lockCard.addView(UiHelper.makeCardTitle(this, "立即锁机"));
 
@@ -78,6 +79,7 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 56)));
         root.addView(lockCard);
 
+        // ================= 白名单 =================
         LinearLayout whiteCard = UiHelper.makeGlassCard(this);
         whiteCard.addView(UiHelper.makeCardTitle(this, "白名单 App"));
 
@@ -93,6 +95,16 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
         root.addView(whiteCard);
 
+        // ================= 单应用限时入口 =================
+        LinearLayout appLimitCard = UiHelper.makeGlassCard(this);
+        appLimitCard.addView(UiHelper.makeCardTitle(this, "单应用限时"));
+
+        Button appLimitBtn = UiHelper.makeGlassButton(this, "管理受限 App", false);
+        appLimitCard.addView(appLimitBtn, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
+        root.addView(appLimitCard);
+
+        // ================= 定时锁机 =================
         LinearLayout scheduleCard = UiHelper.makeGlassCard(this);
         scheduleCard.addView(UiHelper.makeCardTitle(this, "定时锁机"));
 
@@ -177,6 +189,7 @@ public class MainActivity extends Activity {
         refreshScheduleList();
         root.addView(scheduleCard);
 
+        // ================= 权限 =================
         LinearLayout permCard = UiHelper.makeGlassCard(this);
         permCard.addView(UiHelper.makeCardTitle(this, "权限设置"));
 
@@ -208,6 +221,8 @@ public class MainActivity extends Activity {
         setContentView(scrollRoot);
 
         chooseWhiteBtn.setOnClickListener(v -> WhitelistManager.showPicker(this, this::updateWhiteSummary));
+
+        appLimitBtn.setOnClickListener(v -> startActivity(new Intent(this, AppLimitActivity.class)));
 
         overlayBtn.setOnClickListener(v -> PermissionHelper.requestOverlay(this));
         accBtn.setOnClickListener(v -> PermissionHelper.openAccessibility(this));
