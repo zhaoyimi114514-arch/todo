@@ -14,6 +14,7 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.accessibility.AccessibilityManager;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -27,6 +28,7 @@ public class MainActivity extends Activity {
     private TextView whiteSummary;
     private TextView permStatus;
     private LinearLayout scheduleListContainer;
+    private CheckBox[] dayBoxes = new CheckBox[7];
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -50,21 +52,13 @@ public class MainActivity extends Activity {
                 UiHelper.dp(this, 48), UiHelper.dp(this, 64));
 
         TextView title = new TextView(this);
-        title.setText("专注锁机");
+        title.setText("专注模式");
         title.setTextColor(UiHelper.COLOR_TEXT_MAIN);
         title.setTextSize(30);
         title.setGravity(Gravity.CENTER);
         root.addView(title);
 
-        TextView subtitle = new TextView(this);
-        subtitle.setText("纯本地  zym制");
-        subtitle.setTextColor(UiHelper.COLOR_TEXT_SUB);
-        subtitle.setTextSize(13);
-        subtitle.setGravity(Gravity.CENTER);
-        subtitle.setPadding(0, UiHelper.dp(this, 8), 0, UiHelper.dp(this, 28));
-        root.addView(subtitle);
-
-        // ================= 立即锁机 =================
+        // 立即锁机
         LinearLayout lockCard = UiHelper.makeGlassCard(this);
         lockCard.addView(UiHelper.makeCardTitle(this, "立即锁机"));
 
@@ -72,7 +66,7 @@ public class MainActivity extends Activity {
         minsInput.setText("25");
         minsInput.setTextColor(UiHelper.COLOR_TEXT_MAIN);
         minsInput.setHintTextColor(0x66FFFFFF);
-        minsInput.setHint("锁机时长（分钟）");
+        minsInput.setHint("锁机时长（1-1440分钟）");
         minsInput.setInputType(InputType.TYPE_CLASS_NUMBER);
         minsInput.setGravity(Gravity.CENTER);
         minsInput.setTextSize(24);
@@ -85,7 +79,7 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 56)));
         root.addView(lockCard);
 
-        // ================= 白名单 =================
+        // 白名单
         LinearLayout whiteCard = UiHelper.makeGlassCard(this);
         whiteCard.addView(UiHelper.makeCardTitle(this, "白名单 App"));
 
@@ -101,7 +95,7 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
         root.addView(whiteCard);
 
-        // ================= 定时锁机 =================
+        // 定时
         LinearLayout scheduleCard = UiHelper.makeGlassCard(this);
         scheduleCard.addView(UiHelper.makeCardTitle(this, "定时锁机"));
 
@@ -137,6 +131,29 @@ public class MainActivity extends Activity {
 
         scheduleCard.addView(timeRow);
 
+        TextView daysLabel = new TextView(this);
+        daysLabel.setText("重复星期（不勾为单次）");
+        daysLabel.setTextColor(UiHelper.COLOR_TEXT_SUB);
+        daysLabel.setTextSize(12);
+        daysLabel.setPadding(0, UiHelper.dp(this, 12), 0, UiHelper.dp(this, 6));
+        scheduleCard.addView(daysLabel);
+
+        LinearLayout dayRow = new LinearLayout(this);
+        dayRow.setOrientation(LinearLayout.HORIZONTAL);
+        dayRow.setGravity(Gravity.CENTER);
+        String[] dayNames = {"一", "二", "三", "四", "五", "六", "日"};
+        for (int i = 0; i < 7; i++) {
+            CheckBox cb = new CheckBox(this);
+            cb.setText(dayNames[i]);
+            cb.setTextColor(UiHelper.COLOR_TEXT_MAIN);
+            cb.setTextSize(12);
+            dayBoxes[i] = cb;
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+            dayRow.addView(cb, clp);
+        }
+        scheduleCard.addView(dayRow);
+
         Button scheduleBtn = UiHelper.makeGlassButton(this, "添加定时锁机", false);
         scheduleCard.addView(scheduleBtn, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
@@ -149,7 +166,6 @@ public class MainActivity extends Activity {
         scheduleCard.addView(clearBtn, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
 
-        // 已添加定时列表
         TextView listTitle = new TextView(this);
         listTitle.setText("已添加的定时");
         listTitle.setTextColor(UiHelper.COLOR_TEXT_SUB);
@@ -164,7 +180,7 @@ public class MainActivity extends Activity {
         refreshScheduleList();
         root.addView(scheduleCard);
 
-        // ================= 权限 =================
+        // 权限
         LinearLayout permCard = UiHelper.makeGlassCard(this);
         permCard.addView(UiHelper.makeCardTitle(this, "权限设置"));
 
@@ -203,7 +219,7 @@ public class MainActivity extends Activity {
         batteryBtn.setOnClickListener(v -> PermissionHelper.requestIgnoreBattery(this));
 
         startBtn.setOnClickListener(v -> {
-            int mins = parseMins(minsInput);
+            int mins = parseMins(minsInput, true);
             if (!PermissionHelper.hasOverlay(this)) {
                 askPermission("需要悬浮窗权限才能锁机，是否去开启？",
                         () -> PermissionHelper.requestOverlay(this));
@@ -214,12 +230,14 @@ public class MainActivity extends Activity {
 
         scheduleBtn.setOnClickListener(v -> {
             if (!ensureOverlayForSchedule()) return;
-            addSchedule(hourInput, minInput, minsInput, false);
+            int daysMask = getSelectedDaysMask();
+            addSchedule(hourInput, minInput, minsInput, daysMask);
         });
 
         scheduleDailyBtn.setOnClickListener(v -> {
             if (!ensureOverlayForSchedule()) return;
-            addSchedule(hourInput, minInput, minsInput, true);
+            int daysMask = 127;
+            addSchedule(hourInput, minInput, minsInput, daysMask);
         });
 
         clearBtn.setOnClickListener(v -> {
@@ -227,6 +245,23 @@ public class MainActivity extends Activity {
             refreshScheduleList();
             Toast.makeText(this, "已清空所有定时", Toast.LENGTH_SHORT).show();
         });
+    }
+
+    private int getSelectedDaysMask() {
+        int mask = 0;
+        int[] bits = {
+                ScheduleManager.DAY_MON,
+                ScheduleManager.DAY_TUE,
+                ScheduleManager.DAY_WED,
+                ScheduleManager.DAY_THU,
+                ScheduleManager.DAY_FRI,
+                ScheduleManager.DAY_SAT,
+                ScheduleManager.DAY_SUN
+        };
+        for (int i = 0; i < 7; i++) {
+            if (dayBoxes[i] != null && dayBoxes[i].isChecked()) mask |= bits[i];
+        }
+        return mask;
     }
 
     private void refreshScheduleList() {
@@ -261,8 +296,7 @@ public class MainActivity extends Activity {
 
             TextView info = new TextView(this);
             info.setText(String.format("%02d:%02d  ·  %d分钟  ·  %s",
-                    item.hour, item.minute, item.lockMinutes,
-                    item.repeatDaily ? "每天" : "单次"));
+                    item.hour, item.minute, item.lockMinutes, item.daysText()));
             info.setTextColor(UiHelper.COLOR_TEXT_MAIN);
             info.setTextSize(14);
             row.addView(info, new LinearLayout.LayoutParams(
@@ -305,19 +339,25 @@ public class MainActivity extends Activity {
         return true;
     }
 
-    private int parseMins(EditText minsInput) {
+    private int parseMins(EditText minsInput, boolean notify) {
         int mins;
         try {
             mins = Integer.parseInt(minsInput.getText().toString());
         } catch (Exception e) {
             mins = 25;
         }
-        if (mins <= 0) mins = 25;
+        if (mins <= 0) mins = 1;
+        if (mins > LockManager.MAX_MINUTES) {
+            mins = LockManager.MAX_MINUTES;
+            if (notify) {
+                Toast.makeText(this, "最长 1440 分钟（24小时），已自动限制", Toast.LENGTH_LONG).show();
+            }
+        }
         return mins;
     }
 
     private void addSchedule(EditText hourInput, EditText minInput,
-                             EditText minsInput, boolean repeatDaily) {
+                             EditText minsInput, int daysMask) {
         int hour, minute;
         try {
             hour = Integer.parseInt(hourInput.getText().toString());
@@ -329,11 +369,11 @@ public class MainActivity extends Activity {
         if (hour < 0 || hour > 23) hour = 22;
         if (minute < 0 || minute > 59) minute = 0;
 
-        int mins = parseMins(minsInput);
-        ScheduleManager.add(this, hour, minute, mins, repeatDaily);
+        int mins = parseMins(minsInput, false);
+        ScheduleManager.add(this, hour, minute, mins, daysMask);
         refreshScheduleList();
-        Toast.makeText(this, String.format("已添加%s定时 %02d:%02d，锁 %d 分钟",
-                repeatDaily ? "每天" : "", hour, minute, mins), Toast.LENGTH_LONG).show();
+        Toast.makeText(this, String.format("已添加定时 %02d:%02d，锁 %d 分钟",
+                hour, minute, mins), Toast.LENGTH_LONG).show();
     }
 
     private void askPermission(String msg, Runnable onPositive) {
