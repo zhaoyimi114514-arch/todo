@@ -24,13 +24,18 @@ public class LockService extends Service {
                     CHANNEL, "专注锁机", NotificationManager.IMPORTANCE_LOW);
             getSystemService(NotificationManager.class).createNotificationChannel(ch);
         }
-        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FocusLock::Timer");
-        wakeLock.acquire(12 * 60 * 60 * 1000L);
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        long remain = LockManager.getRemain();
+        long timeout = Math.max(60_000L, remain + 60_000L);
+
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FocusLock::Timer");
+        wakeLock.acquire(timeout);
+
         Intent open = new Intent(this, MainActivity.class);
         PendingIntent pi = PendingIntent.getActivity(
                 this, 0, open,
