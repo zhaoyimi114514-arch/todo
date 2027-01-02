@@ -33,13 +33,35 @@ public class AppLimitActivity extends Activity {
         root.setPadding(UiHelper.dp(this, 32), UiHelper.dp(this, 48),
                 UiHelper.dp(this, 32), UiHelper.dp(this, 48));
 
+        // 顶部返回栏
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+
+        Button backBtn = UiHelper.makeGlassButton(this, "返回", false);
+        LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(
+                UiHelper.dp(this, 88), UiHelper.dp(this, 42));
+        backBtn.setLayoutParams(backLp);
+        backBtn.setOnClickListener(v -> finish());
+        topBar.addView(backBtn);
+
         TextView title = new TextView(this);
         title.setText("单应用限时");
         title.setTextColor(UiHelper.COLOR_TEXT_MAIN);
-        title.setTextSize(26);
+        title.setTextSize(24);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setGravity(Gravity.CENTER);
-        root.addView(title);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+        topBar.addView(title, titleLp);
+
+        // 右侧占位，保证标题居中
+        TextView spacer = new TextView(this);
+        spacer.setLayoutParams(new LinearLayout.LayoutParams(
+                UiHelper.dp(this, 88), UiHelper.dp(this, 42)));
+        topBar.addView(spacer);
+
+        root.addView(topBar);
 
         Button addBtn = UiHelper.makeGlassButton(this, "添加受限 App", true);
         root.addView(addBtn, new LinearLayout.LayoutParams(
@@ -69,6 +91,11 @@ public class AppLimitActivity extends Activity {
         }));
 
         refreshList();
+    }
+
+    @Override
+    public void onBackPressed() {
+        finish();
     }
 
     private void refreshList() {
