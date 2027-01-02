@@ -51,12 +51,22 @@ public class MainActivity extends Activity {
         root.setPadding(UiHelper.dp(this, 48), UiHelper.dp(this, 64),
                 UiHelper.dp(this, 48), UiHelper.dp(this, 64));
 
+        // 大标题
         TextView title = new TextView(this);
-        title.setText("专注模式");
+        title.setText("专注锁机");
         title.setTextColor(UiHelper.COLOR_TEXT_MAIN);
         title.setTextSize(30);
         title.setGravity(Gravity.CENTER);
         root.addView(title);
+
+        // 小字副标题
+        TextView subtitle = new TextView(this);
+        subtitle.setText("zym制");
+        subtitle.setTextColor(UiHelper.COLOR_TEXT_SUB);
+        subtitle.setTextSize(13);
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setPadding(0, UiHelper.dp(this, 8), 0, UiHelper.dp(this, 28));
+        root.addView(subtitle);
 
         // ================= 立即锁机 =================
         LinearLayout lockCard = UiHelper.makeGlassCard(this);
@@ -147,6 +157,7 @@ public class MainActivity extends Activity {
         daysLabel.setPadding(0, UiHelper.dp(this, 12), 0, UiHelper.dp(this, 6));
         scheduleCard.addView(daysLabel);
 
+        // 星期两行居中
         LinearLayout dayContainer = new LinearLayout(this);
         dayContainer.setOrientation(LinearLayout.VERTICAL);
         dayContainer.setGravity(Gravity.CENTER_HORIZONTAL);
