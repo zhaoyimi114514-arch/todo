@@ -12,12 +12,12 @@ public class AlarmReceiver extends BroadcastReceiver {
 
         LockManager.startLock(context, mins);
 
-        boolean repeat = intent.getBooleanExtra("repeat", false);
-        if (repeat) {
+        int days = intent.getIntExtra("days", 0);
+        if (days > 0) {
             int hour = intent.getIntExtra("hour", 22);
             int minute = intent.getIntExtra("minute", 0);
             int requestCode = intent.getIntExtra("requestCode", 1001);
-            ScheduleManager.scheduleAlarm(context, hour, minute, mins, true, requestCode);
+            ScheduleManager.scheduleAlarm(context, hour, minute, mins, days, requestCode);
         }
     }
 }
