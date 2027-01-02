@@ -19,6 +19,7 @@
     <application
         android:allowBackup="false"
         android:label="专注锁机"
+        android:icon="@drawable/ic_launcher_custom"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
