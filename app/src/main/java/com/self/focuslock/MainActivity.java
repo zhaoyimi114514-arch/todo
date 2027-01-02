@@ -147,21 +147,44 @@ public class MainActivity extends Activity {
         daysLabel.setPadding(0, UiHelper.dp(this, 12), 0, UiHelper.dp(this, 6));
         scheduleCard.addView(daysLabel);
 
-        LinearLayout dayRow = new LinearLayout(this);
-        dayRow.setOrientation(LinearLayout.HORIZONTAL);
-        dayRow.setGravity(Gravity.CENTER);
+        LinearLayout dayContainer = new LinearLayout(this);
+        dayContainer.setOrientation(LinearLayout.VERTICAL);
+        dayContainer.setGravity(Gravity.CENTER_HORIZONTAL);
+
         String[] dayNames = {"一", "二", "三", "四", "五", "六", "日"};
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        row1.setGravity(Gravity.CENTER);
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+        row2.setGravity(Gravity.CENTER);
+
         for (int i = 0; i < 7; i++) {
             CheckBox cb = new CheckBox(this);
             cb.setText(dayNames[i]);
             cb.setTextColor(UiHelper.COLOR_TEXT_MAIN);
-            cb.setTextSize(12);
+            cb.setTextSize(13);
+            cb.setPadding(0, 0, UiHelper.dp(this, 6), 0);
+            cb.setMinWidth(0);
+            cb.setMinimumWidth(0);
+            cb.setButtonTintList(android.content.res.ColorStateList.valueOf(UiHelper.COLOR_ACCENT));
             dayBoxes[i] = cb;
+
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
-            dayRow.addView(cb, clp);
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            clp.setMargins(UiHelper.dp(this, 6), 0, UiHelper.dp(this, 6), 0);
+
+            if (i < 4) {
+                row1.addView(cb, clp);
+            } else {
+                row2.addView(cb, clp);
+            }
         }
-        scheduleCard.addView(dayRow);
+
+        dayContainer.addView(row1);
+        dayContainer.addView(row2);
+        scheduleCard.addView(dayContainer);
 
         Button scheduleBtn = UiHelper.makeGlassButton(this, "添加定时锁机", false);
         scheduleCard.addView(scheduleBtn, new LinearLayout.LayoutParams(
