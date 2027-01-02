@@ -7,6 +7,7 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
@@ -25,6 +26,7 @@ public class MainActivity extends Activity {
 
     private TextView whiteSummary;
     private TextView permStatus;
+    private LinearLayout scheduleListContainer;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -44,7 +46,8 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setPadding(UiHelper.dp(this, 48), UiHelper.dp(this, 64), UiHelper.dp(this, 48), UiHelper.dp(this, 64));
+        root.setPadding(UiHelper.dp(this, 48), UiHelper.dp(this, 64),
+                UiHelper.dp(this, 48), UiHelper.dp(this, 64));
 
         TextView title = new TextView(this);
         title.setText("专注锁机");
@@ -54,13 +57,14 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("纯本地  zym制");
+        subtitle.setText("专注模式");
         subtitle.setTextColor(UiHelper.COLOR_TEXT_SUB);
         subtitle.setTextSize(13);
         subtitle.setGravity(Gravity.CENTER);
         subtitle.setPadding(0, UiHelper.dp(this, 8), 0, UiHelper.dp(this, 28));
         root.addView(subtitle);
 
+        // ================= 立即锁机 =================
         LinearLayout lockCard = UiHelper.makeGlassCard(this);
         lockCard.addView(UiHelper.makeCardTitle(this, "立即锁机"));
 
@@ -81,6 +85,7 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 56)));
         root.addView(lockCard);
 
+        // ================= 白名单 =================
         LinearLayout whiteCard = UiHelper.makeGlassCard(this);
         whiteCard.addView(UiHelper.makeCardTitle(this, "白名单 App"));
 
@@ -96,6 +101,7 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
         root.addView(whiteCard);
 
+        // ================= 定时锁机 =================
         LinearLayout scheduleCard = UiHelper.makeGlassCard(this);
         scheduleCard.addView(UiHelper.makeCardTitle(this, "定时锁机"));
 
@@ -110,7 +116,8 @@ public class MainActivity extends Activity {
         hourInput.setGravity(Gravity.CENTER);
         hourInput.setTextSize(22);
         hourInput.setBackground(UiHelper.makeInputBackground(this));
-        timeRow.addView(hourInput, new LinearLayout.LayoutParams(UiHelper.dp(this, 92), UiHelper.dp(this, 56)));
+        timeRow.addView(hourInput, new LinearLayout.LayoutParams(
+                UiHelper.dp(this, 92), UiHelper.dp(this, 56)));
 
         TextView colon = new TextView(this);
         colon.setText(" : ");
@@ -125,7 +132,8 @@ public class MainActivity extends Activity {
         minInput.setGravity(Gravity.CENTER);
         minInput.setTextSize(22);
         minInput.setBackground(UiHelper.makeInputBackground(this));
-        timeRow.addView(minInput, new LinearLayout.LayoutParams(UiHelper.dp(this, 92), UiHelper.dp(this, 56)));
+        timeRow.addView(minInput, new LinearLayout.LayoutParams(
+                UiHelper.dp(this, 92), UiHelper.dp(this, 56)));
 
         scheduleCard.addView(timeRow);
 
@@ -140,8 +148,23 @@ public class MainActivity extends Activity {
         Button clearBtn = UiHelper.makeGlassButton(this, "清空所有定时", false);
         scheduleCard.addView(clearBtn, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 52)));
+
+        // 已添加定时列表
+        TextView listTitle = new TextView(this);
+        listTitle.setText("已添加的定时");
+        listTitle.setTextColor(UiHelper.COLOR_TEXT_SUB);
+        listTitle.setTextSize(13);
+        listTitle.setPadding(0, UiHelper.dp(this, 16), 0, UiHelper.dp(this, 8));
+        scheduleCard.addView(listTitle);
+
+        scheduleListContainer = new LinearLayout(this);
+        scheduleListContainer.setOrientation(LinearLayout.VERTICAL);
+        scheduleCard.addView(scheduleListContainer);
+
+        refreshScheduleList();
         root.addView(scheduleCard);
 
+        // ================= 权限 =================
         LinearLayout permCard = UiHelper.makeGlassCard(this);
         permCard.addView(UiHelper.makeCardTitle(this, "权限设置"));
 
@@ -182,7 +205,8 @@ public class MainActivity extends Activity {
         startBtn.setOnClickListener(v -> {
             int mins = parseMins(minsInput);
             if (!PermissionHelper.hasOverlay(this)) {
-                askPermission("需要悬浮窗权限才能锁机，是否去开启？", () -> PermissionHelper.requestOverlay(this));
+                askPermission("需要悬浮窗权限才能锁机，是否去开启？",
+                        () -> PermissionHelper.requestOverlay(this));
                 return;
             }
             LockManager.startLock(this, mins);
@@ -200,13 +224,82 @@ public class MainActivity extends Activity {
 
         clearBtn.setOnClickListener(v -> {
             ScheduleManager.clearAll(this);
+            refreshScheduleList();
             Toast.makeText(this, "已清空所有定时", Toast.LENGTH_SHORT).show();
         });
     }
 
+    private void refreshScheduleList() {
+        scheduleListContainer.removeAllViews();
+        List<ScheduleManager.ScheduleItem> list = ScheduleManager.getList(this);
+
+        if (list.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText("暂无定时");
+            empty.setTextColor(UiHelper.COLOR_TEXT_SUB);
+            empty.setTextSize(13);
+            empty.setPadding(0, UiHelper.dp(this, 6), 0, UiHelper.dp(this, 6));
+            scheduleListContainer.addView(empty);
+            return;
+        }
+
+        for (int i = 0; i < list.size(); i++) {
+            final int index = i;
+            ScheduleManager.ScheduleItem item = list.get(i);
+
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 10),
+                    UiHelper.dp(this, 12), UiHelper.dp(this, 10));
+
+            GradientDrawable rowBg = new GradientDrawable();
+            rowBg.setColor(0x16FFFFFF);
+            rowBg.setCornerRadius(UiHelper.dp(this, 14));
+            rowBg.setStroke(UiHelper.dp(this, 1), 0x33FFFFFF);
+            row.setBackground(rowBg);
+
+            TextView info = new TextView(this);
+            info.setText(String.format("%02d:%02d  ·  %d分钟  ·  %s",
+                    item.hour, item.minute, item.lockMinutes,
+                    item.repeatDaily ? "每天" : "单次"));
+            info.setTextColor(UiHelper.COLOR_TEXT_MAIN);
+            info.setTextSize(14);
+            row.addView(info, new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+
+            Button del = new Button(this);
+            del.setText("删除");
+            del.setTextSize(12);
+            del.setAllCaps(false);
+            del.setTextColor(0xFFFF7B7B);
+            GradientDrawable delBg = new GradientDrawable();
+            delBg.setColor(0x22FF7B7B);
+            delBg.setCornerRadius(UiHelper.dp(this, 14));
+            delBg.setStroke(UiHelper.dp(this, 1), 0x55FF7B7B);
+            del.setBackground(delBg);
+            del.setPadding(UiHelper.dp(this, 12), 0, UiHelper.dp(this, 12), 0);
+            row.addView(del, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, UiHelper.dp(this, 34)));
+
+            del.setOnClickListener(v -> {
+                ScheduleManager.remove(this, index);
+                refreshScheduleList();
+                Toast.makeText(this, "已删除该定时", Toast.LENGTH_SHORT).show();
+            });
+
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            rlp.setMargins(0, UiHelper.dp(this, 4), 0, UiHelper.dp(this, 4));
+            scheduleListContainer.addView(row, rlp);
+        }
+    }
+
     private boolean ensureOverlayForSchedule() {
         if (!PermissionHelper.hasOverlay(this)) {
-            askPermission("定时到点需要悬浮窗权限才能锁机，是否先去开启？", () -> PermissionHelper.requestOverlay(this));
+            askPermission("定时到点需要悬浮窗权限才能锁机，是否先去开启？",
+                    () -> PermissionHelper.requestOverlay(this));
             return false;
         }
         return true;
@@ -223,7 +316,8 @@ public class MainActivity extends Activity {
         return mins;
     }
 
-    private void addSchedule(EditText hourInput, EditText minInput, EditText minsInput, boolean repeatDaily) {
+    private void addSchedule(EditText hourInput, EditText minInput,
+                             EditText minsInput, boolean repeatDaily) {
         int hour, minute;
         try {
             hour = Integer.parseInt(hourInput.getText().toString());
@@ -237,6 +331,7 @@ public class MainActivity extends Activity {
 
         int mins = parseMins(minsInput);
         ScheduleManager.add(this, hour, minute, mins, repeatDaily);
+        refreshScheduleList();
         Toast.makeText(this, String.format("已添加%s定时 %02d:%02d，锁 %d 分钟",
                 repeatDaily ? "每天" : "", hour, minute, mins), Toast.LENGTH_LONG).show();
     }
@@ -279,6 +374,7 @@ public class MainActivity extends Activity {
         super.onResume();
         refreshPermStatus();
         updateWhiteSummary();
+        refreshScheduleList();
     }
 
     private void updateWhiteSummary() {
