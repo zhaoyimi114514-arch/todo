@@ -9,24 +9,99 @@ import android.os.Build;
 
 import org.json.JSONArray;
 
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.List;
 
 public class ScheduleManager {
 
-    public static void add(Context context, int hour, int minute, int lockMinutes, boolean repeatDaily) {
-        SharedPreferences sp = context.getSharedPreferences("schedules", Context.MODE_PRIVATE);
-        JSONArray arr = new JSONArray();
-        try {
-            arr = new JSONArray(sp.getString("list", "[]"));
-        } catch (Exception ignored) {}
+    public static class ScheduleItem {
+        public int hour;
+        public int minute;
+        public int lockMinutes;
+        public boolean repeatDaily;
 
-        arr.put(hour + ":" + minute + ":" + lockMinutes + ":" + (repeatDaily ? 1 : 0));
-        sp.edit().putString("list", arr.toString()).apply();
+        public ScheduleItem(int hour, int minute, int lockMinutes, boolean repeatDaily) {
+            this.hour = hour;
+            this.minute = minute;
+            this.lockMinutes = lockMinutes;
+            this.repeatDaily = repeatDaily;
+        }
 
-        scheduleAlarm(context, hour, minute, lockMinutes, repeatDaily, arr.length() + 1000);
+        public String toStorage() {
+            return hour + ":" + minute + ":" + lockMinutes + ":" + (repeatDaily ? 1 : 0);
+        }
+
+        public static ScheduleItem fromStorage(String s) {
+            String[] parts = s.split(":");
+            if (parts.length < 4) return null;
+            try {
+                return new ScheduleItem(
+                        Integer.parseInt(parts[0]),
+                        Integer.parseInt(parts[1]),
+                        Integer.parseInt(parts[2]),
+                        "1".equals(parts[3])
+                );
+            } catch (Exception e) {
+                return null;
+            }
+        }
     }
 
-    public static void scheduleAlarm(Context context, int hour, int minute, int lockMinutes, boolean repeatDaily, int requestCode) {
+    public static List<ScheduleItem> getList(Context context) {
+        List<ScheduleItem> list = new ArrayList<>();
+        SharedPreferences sp = context.getSharedPreferences("schedules", Context.MODE_PRIVATE);
+        String raw = sp.getString("list", "[]");
+        try {
+            JSONArray arr = new JSONArray(raw);
+            for (int i = 0; i < arr.length(); i++) {
+                ScheduleItem item = ScheduleItem.fromStorage(arr.getString(i));
+                if (item != null) list.add(item);
+            }
+        } catch (Exception ignored) {}
+        return list;
+    }
+
+    private static void saveList(Context context, List<ScheduleItem> list) {
+        JSONArray arr = new JSONArray();
+        for (ScheduleItem item : list) arr.put(item.toStorage());
+        context.getSharedPreferences("schedules", Context.MODE_PRIVATE)
+                .edit()
+                .putString("list", arr.toString())
+                .apply();
+    }
+
+    public static void add(Context context, int hour, int minute, int lockMinutes, boolean repeatDaily) {
+        List<ScheduleItem> list = getList(context);
+        list.add(new ScheduleItem(hour, minute, lockMinutes, repeatDaily));
+        saveList(context, list);
+        rescheduleAll(context, list);
+    }
+
+    public static void remove(Context context, int index) {
+        List<ScheduleItem> list = getList(context);
+        if (index < 0 || index >= list.size()) return;
+        list.remove(index);
+        saveList(context, list);
+        rescheduleAll(context, list);
+    }
+
+    public static void clearAll(Context context) {
+        saveList(context, new ArrayList<>());
+        cancelAllAlarms(context);
+    }
+
+    public static void rescheduleAll(Context context, List<ScheduleItem> list) {
+        cancelAllAlarms(context);
+        for (int i = 0; i < list.size(); i++) {
+            ScheduleItem item = list.get(i);
+            scheduleAlarm(context, item.hour, item.minute, item.lockMinutes,
+                    item.repeatDaily, i + 1000);
+        }
+    }
+
+    public static void scheduleAlarm(Context context, int hour, int minute,
+                                     int lockMinutes, boolean repeatDaily, int requestCode) {
         Calendar cal = Calendar.getInstance();
         cal.set(Calendar.HOUR_OF_DAY, hour);
         cal.set(Calendar.MINUTE, minute);
@@ -59,12 +134,9 @@ public class ScheduleManager {
         }
     }
 
-    public static void clearAll(Context context) {
-        SharedPreferences sp = context.getSharedPreferences("schedules", Context.MODE_PRIVATE);
-        sp.edit().putString("list", "[]").apply();
-
+    private static void cancelAllAlarms(Context context) {
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        for (int i = 0; i < 50; i++) {
+        for (int i = 0; i < 100; i++) {
             Intent intent = new Intent(context, AlarmReceiver.class);
             PendingIntent pi = PendingIntent.getBroadcast(
                     context, i + 1000, intent,
